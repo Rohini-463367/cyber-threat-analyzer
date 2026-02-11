@@ -1,32 +1,28 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { Sidebar } from "@/components/sidebar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Activity, ShieldCheck, User, Clock, Terminal } from "lucide-react";
-import { collection, query, orderBy, onSnapshot, limit } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { useFirebase } from "@/components/firebase-provider";
+import { ShieldCheck, User, Terminal } from "lucide-react";
+import { collection, query, orderBy, limit } from "firebase/firestore";
+import { useFirestore, useUser, useCollection, useMemoFirebase } from "@/firebase";
 
 export default function LogsPage() {
-  const { user } = useFirebase();
-  const [logs, setLogs] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const firestore = useFirestore();
+  const { user } = useUser();
 
-  useEffect(() => {
-    if (!user) return;
+  const logsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    // Activity logs are stored in a user-specific subcollection per backend.json
+    return query(
+      collection(firestore, "users", user.uid, "activityLogs"), 
+      orderBy("timestamp", "desc"), 
+      limit(20)
+    );
+  }, [firestore, user]);
 
-    const q = query(collection(db, "activityLogs"), orderBy("timestamp", "desc"), limit(20));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setLogs(data);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [user]);
+  const { data: logs, isLoading } = useCollection(logsQuery);
 
   return (
     <div className="flex h-screen bg-background cyber-grid">
@@ -64,15 +60,15 @@ export default function LogsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {logs.length > 0 ? logs.map((log) => (
+                {logs && logs.length > 0 ? logs.map((log) => (
                   <TableRow key={log.id} className="border-white/5 hover:bg-white/5">
                     <TableCell className="font-mono text-[11px] text-secondary">
-                      {log.timestamp?.toDate().toLocaleString() || "Pending..."}
+                      {log.timestamp?.toDate ? log.timestamp.toDate().toLocaleString() : "Processing..."}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <User className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-sm">{log.userEmail || "System Daemon"}</span>
+                        <span className="text-sm">{log.userEmail || "System Analyst"}</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-sm font-medium">{log.action}</TableCell>
@@ -91,7 +87,7 @@ export default function LogsPage() {
                 )) : (
                   <TableRow>
                     <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
-                      {loading ? "Streaming logs..." : "No operational activity recorded."}
+                      {isLoading ? "Streaming logs..." : "No operational activity recorded for this session."}
                     </TableCell>
                   </TableRow>
                 )}

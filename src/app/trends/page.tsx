@@ -1,13 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { Sidebar } from "@/components/sidebar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
   LineChart, 
   Line, 
-  BarChart, 
-  Bar, 
   PieChart, 
   Pie, 
   Cell, 
@@ -22,59 +19,50 @@ import {
   Activity, 
   AlertTriangle, 
   TrendingUp, 
-  Filter, 
   Calendar,
   Database,
   PlusCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useFirebase } from "@/components/firebase-provider";
-import { collection, query, onSnapshot, addDoc, serverTimestamp, orderBy } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { useFirestore, useUser, useCollection, useMemoFirebase } from "@/firebase";
+import { collection, query, serverTimestamp, orderBy } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
+import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 const COLORS = ['#7DF9FF', '#6A43A8', '#FF4D4D', '#FFBB28', '#00C49F'];
 
 export default function TrendsPage() {
-  const { user } = useFirebase();
+  const firestore = useFirestore();
+  const { user } = useUser();
   const { toast } = useToast();
-  const [threatData, setThreatData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (!user) return;
+  const threatsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, "threats"), orderBy("timestamp", "desc"));
+  }, [firestore]);
 
-    const q = query(collection(db, "threats"), orderBy("timestamp", "desc"));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setThreatData(data);
-      setLoading(false);
-    });
+  const { data: threatData, isLoading } = useCollection(threatsQuery);
 
-    return () => unsubscribe();
-  }, [user]);
-
-  const simulateThreat = async () => {
+  const simulateThreat = () => {
+    if (!firestore) return;
+    
     const categories = ['Ransomware', 'Phishing', 'Malware', 'DDoS', 'Data Breach'];
     const levels = ['Low', 'Medium', 'High'];
     const randomCategory = categories[Math.floor(Math.random() * categories.length)];
     const randomLevel = levels[Math.floor(Math.random() * levels.length)];
 
-    try {
-      await addDoc(collection(db, "threats"), {
-        category: randomCategory,
-        riskLevel: randomLevel,
-        timestamp: serverTimestamp(),
-        keyword: `Simulated ${randomCategory}`
-      });
-      toast({ title: "Telemetry Injected", description: "New threat data added to live telemetry." });
-    } catch (error) {
-      console.error(error);
-    }
+    addDocumentNonBlocking(collection(firestore, "threats"), {
+      category: randomCategory,
+      riskLevel: randomLevel,
+      timestamp: serverTimestamp(),
+      keyword: `Simulated ${randomCategory}`
+    });
+    
+    toast({ title: "Telemetry Injected", description: "New threat data added to live telemetry." });
   };
 
   // Grouping for charts
-  const categoryStats = threatData.reduce((acc, curr) => {
+  const categoryStats = (threatData || []).reduce((acc, curr) => {
     acc[curr.category] = (acc[curr.category] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
@@ -112,7 +100,7 @@ export default function TrendsPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <StatCard title="Peak Threat Day" value="Friday" subtitle="+24% from average" icon={Activity} />
-          <StatCard title="High Risk Alerts" value="42" subtitle="Active in system" icon={AlertTriangle} />
+          <StatCard title="High Risk Alerts" value={threatData?.length.toString() || "0"} subtitle="Active in system" icon={AlertTriangle} />
           <StatCard title="Primary Vector" value="Ransomware" subtitle="32% of total volume" icon={TrendingUp} />
         </div>
 
@@ -151,7 +139,7 @@ export default function TrendsPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={pieData.length ? pieData : [{name: 'Empty', value: 1}]}
+                    data={pieData.length ? pieData : [{name: 'No Data', value: 1}]}
                     cx="50%"
                     cy="50%"
                     innerRadius={60}
@@ -162,6 +150,7 @@ export default function TrendsPage() {
                     {pieData.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
+                    {!pieData.length && <Cell fill="#333" />}
                   </Pie>
                   <Tooltip 
                     contentStyle={{ backgroundColor: '#1A232E', border: '1px solid #333', borderRadius: '8px' }}
