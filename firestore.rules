@@ -1,0 +1,126 @@
+rules_version = '2';
+
+/**
+ * CYBER THREAT ANALYZER - SECURITY RULES
+ *
+ * CORE PHILOSOPHY
+ * This ruleset implements a strict User-Ownership model for personalized data while 
+ * maintaining a Public-Read model for the cybersecurity intelligence feed. It prioritizes 
+ * Authorization Independence by requiring relational IDs to be denormalized onto documents.
+ *
+ * DATA STRUCTURE
+ * - Global Intelligence: /articles, /keywords, and /threats are top-level collections 
+ *   accessible to all users (including anonymous/unauthenticated).
+ * - User Silos: /users/{userId} and its subcollections (alerts, activityLogs) are 
+ *   private. Access is restricted exclusively to the authenticated user matching the {userId} path.
+ *
+ * KEY SECURITY DECISIONS
+ * - Read-Only Global Data: As the intelligence feed (Articles, Keywords, Trends) is 
+ *   aggregated from external sources, write access is denied to all users. 
+ * - Structural Segregation: User-specific preferences and triggers (Alerts) are nested 
+ *   directly under the User profile to ensure clear path-based authorization.
+ * - Relational Integrity: On creation of user-owned records, rules enforce that the 
+ *   internal 'userId' field matches the authenticated user's ID to prevent data spoofing.
+ */
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- HELPER FUNCTIONS ---
+
+    /** @description Checks if the user is authenticated. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** @description Checks if the user's UID matches the provided ID. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** @description Combined ownership and existence check for updates and deletes. */
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    // --- COLLECTION RULES ---
+
+    /**
+     * @description Public cybersecurity articles from news feeds.
+     * @path /articles/{articleId}
+     * @allow (get) Any user can read specific articles.
+     * @deny (create) Users cannot manually inject articles into the feed.
+     * @principle Public consumption with system-only writes.
+     */
+    match /articles/{articleId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Global list of cybersecurity keywords and categories.
+     * @path /keywords/{keywordId}
+     * @allow (list) Any user can list keywords to populate search/filters.
+     * @deny (update) Users cannot modify keyword definitions or categories.
+     * @principle Read-only global metadata.
+     */
+    match /keywords/{keywordId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Aggregate threat trends over time.
+     * @path /threats/{threatTrendId}
+     * @allow (get) Any user can view trend data points for charts.
+     * @deny (delete) Destructive operations are forbidden for users.
+     * @principle Publicly accessible analytical data.
+     */
+    match /threats/{threatTrendId} {
+      allow get, list: if true;
+      allow create, update, delete: if false;
+    }
+
+    /**
+     * @description Private user profile and preferences.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user can create their own profile.
+     * @deny (get) A user cannot read another user's profile.
+     * @principle Ownership-based access and self-creation.
+     */
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description User-configured alerts for specific keywords.
+     * @path /users/{userId}/alerts/{alertId}
+     * @allow (create) User creates an alert where the internal userId matches their ID.
+     * @deny (update) User attempts to change the userId of an existing alert.
+     * @principle Enforces relational integrity and document ownership.
+     */
+    match /users/{userId}/alerts/{alertId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Audit logs of user actions (searches, alert creation).
+     * @path /users/{userId}/activityLogs/{logId}
+     * @allow (list) User views their own activity history.
+     * @deny (delete) Users cannot delete logs, ensuring audit trail integrity (Prototyping: Adjust as needed).
+     * @principle Restricted access to a user's own data tree.
+     */
+    match /users/{userId}/activityLogs/{logId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if false; // Deny log deletion to maintain history
+    }
+  }
+}

@@ -1,0 +1,320 @@
+{
+  "entities": {
+    "Article": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Article",
+      "type": "object",
+      "description": "Represents a cybersecurity article from a news feed.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the article."
+        },
+        "source": {
+          "type": "string",
+          "description": "The source of the article (e.g., 'Krebs on Security')."
+        },
+        "url": {
+          "type": "string",
+          "description": "URL of the article.",
+          "format": "uri"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the article."
+        },
+        "content": {
+          "type": "string",
+          "description": "The full text content of the article."
+        },
+        "publishedDate": {
+          "type": "string",
+          "description": "Date and time the article was published.",
+          "format": "date-time"
+        },
+        "keywordIds": {
+          "type": "array",
+          "description": "References to Keywords. (Relationship: Article 1:N Keyword)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "url",
+        "title",
+        "content",
+        "publishedDate"
+      ]
+    },
+    "Keyword": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Keyword",
+      "type": "object",
+      "description": "Represents a keyword extracted from an article.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the keyword."
+        },
+        "name": {
+          "type": "string",
+          "description": "The keyword itself (e.g., 'Ransomware')."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the keyword (e.g., 'Threat', 'Vulnerability')."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category"
+      ]
+    },
+    "ThreatTrend": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ThreatTrend",
+      "type": "object",
+      "description": "Represents a trend in cybersecurity threats over time.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the threat trend."
+        },
+        "keywordId": {
+          "type": "string",
+          "description": "Reference to the Keyword. (Relationship: ThreatTrend 1:1 Keyword)"
+        },
+        "date": {
+          "type": "string",
+          "description": "The date for which the trend is recorded.",
+          "format": "date-time"
+        },
+        "count": {
+          "type": "number",
+          "description": "The number of times the keyword appeared on the given date."
+        }
+      },
+      "required": [
+        "id",
+        "keywordId",
+        "date",
+        "count"
+      ]
+    },
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user profile.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user profile."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "preferences": {
+          "type": "string",
+          "description": "User's preferred settings as JSON, such as keywords of interest or display preferences."
+        }
+      },
+      "required": [
+        "id",
+        "email"
+      ]
+    },
+    "Alert": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Alert",
+      "type": "object",
+      "description": "Represents an alert triggered by a specific keyword.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the alert."
+        },
+        "keywordId": {
+          "type": "string",
+          "description": "Reference to the Keyword. (Relationship: Alert 1:1 Keyword)"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Date and time the alert was triggered.",
+          "format": "date-time"
+        },
+        "articleId": {
+          "type": "string",
+          "description": "Reference to the Article. (Relationship: Alert 1:1 Article) The article which caused the alert to trigger."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the UserProfile. (Relationship: Alert 1:1 UserProfile) The user who setup the alert."
+        }
+      },
+      "required": [
+        "id",
+        "keywordId",
+        "timestamp",
+        "articleId"
+      ]
+    },
+    "ActivityLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ActivityLog",
+      "type": "object",
+      "description": "Represents a log entry for user activity.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the activity log entry."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the UserProfile. (Relationship: ActivityLog 1:1 UserProfile) The user who performed the action."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Date and time the action was performed.",
+          "format": "date-time"
+        },
+        "action": {
+          "type": "string",
+          "description": "Description of the action performed (e.g., 'Searched for keyword', 'Created alert')."
+        },
+        "role": {
+          "type": "string",
+          "description": "The user role. (e.g., 'Admin', 'User')."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "timestamp",
+        "action",
+        "role"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/articles/{articleId}",
+        "definition": {
+          "entityName": "Article",
+          "schema": {
+            "$ref": "#/backend/entities/Article"
+          },
+          "description": "Collection of cybersecurity articles.  Each document represents an article from a news feed.",
+          "params": [
+            {
+              "name": "articleId",
+              "description": "Unique identifier for the article."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/keywords/{keywordId}",
+        "definition": {
+          "entityName": "Keyword",
+          "schema": {
+            "$ref": "#/backend/entities/Keyword"
+          },
+          "description": "Collection of keywords extracted from articles.",
+          "params": [
+            {
+              "name": "keywordId",
+              "description": "Unique identifier for the keyword."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/threats/{threatTrendId}",
+        "definition": {
+          "entityName": "ThreatTrend",
+          "schema": {
+            "$ref": "#/backend/entities/ThreatTrend"
+          },
+          "description": "Collection of threat trends over time.",
+          "params": [
+            {
+              "name": "threatTrendId",
+              "description": "Unique identifier for the threat trend."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Collection of user profiles. Only the authenticated user can access their own profile.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/alerts/{alertId}",
+        "definition": {
+          "entityName": "Alert",
+          "schema": {
+            "$ref": "#/backend/entities/Alert"
+          },
+          "description": "Subcollection of alerts for a specific user. Includes denormalized 'userId' and 'keywordId' for authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user."
+            },
+            {
+              "name": "alertId",
+              "description": "Unique identifier for the alert."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/activityLogs/{logId}",
+        "definition": {
+          "entityName": "ActivityLog",
+          "schema": {
+            "$ref": "#/backend/entities/ActivityLog"
+          },
+          "description": "Subcollection of activity logs for a specific user. Only the authenticated user can access their own activity logs.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "Unique identifier for the user."
+            },
+            {
+              "name": "logId",
+              "description": "Unique identifier for the activity log entry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support the 'Cyber Threat Analyzer' application, focusing on security, scalability, and ease of debugging. Authorization Independence is achieved through denormalization and strategic data placement. The structure facilitates secure `list` operations (QAPs) and maintains data integrity.  \n\n*   **Articles and Keywords:**  Articles and keywords are stored in separate collections to allow for efficient searching and categorization. The `Article` document includes an array of `keywordIds` establishing the relationship. This approach makes article content easily searchable by keyword, facilitating the real-time display of threat trends.\n*   **Threat Trends:**  Threat trends are stored in a dedicated collection to optimize trend analysis queries.  Each document represents a single trend data point.  \n*   **User Profiles and Activity Logs:** User profiles are kept private within the `/users/{userId}` path, ensuring only the authenticated user can access their own data. Activity logs, associated with user actions, are stored in a subcollection under the user's profile, providing a clear ownership and security context.\n*   **Alerts:**  Alerts are stored as subcollections under each user's profile. Each alert includes denormalized data such as `keywordId` and `articleId` to enable efficient querying of alerts.\n\n**Authorization Independence (Denormalization):**\nDenormalization is used in `/users/{userId}/alerts/{alertId}`. This eliminates the need for `get()` calls in security rules, as all necessary information (e.g., `userId`, `keywordId`) is contained within the alert document itself. This enables atomic operations and simplifies security rules.\n\n**QAPs (Rules are not Filters):**\nThe data structure supports secure `list` operations.  Private user data is stored under `/users/{userId}`, making it easy to define security rules that allow each user to access only their own data. The segregation of data into collections with homogeneous security postures (e.g., `/articles`, `/keywords`, `/threats`) ensures that rules can be applied consistently and efficiently, without the need for complex filtering logic within the rules themselves."
+  }
+}
