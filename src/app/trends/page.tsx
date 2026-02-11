@@ -5,9 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
   LineChart, 
   Line, 
-  PieChart, 
-  Pie, 
-  Cell, 
   XAxis, 
   YAxis, 
   CartesianGrid, 
@@ -15,7 +12,10 @@ import {
   ResponsiveContainer,
   Legend,
   BarChart,
-  Bar
+  Bar,
+  Cell,
+  PieChart,
+  Pie
 } from "recharts";
 import { 
   Activity, 
@@ -25,19 +25,22 @@ import {
   Database,
   PlusCircle,
   Loader2,
-  ShieldAlert
+  ShieldAlert,
+  Zap,
+  Terminal
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
+import { useFirestore, useCollection, useMemoFirebase, useUser } from "@/firebase";
 import { collection, query, serverTimestamp, orderBy, limit } from "firebase/firestore";
 import { useToast } from "@/hooks/use-toast";
 import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
-import { format } from "date-fns";
+import { format, subDays } from "date-fns";
 
 const COLORS = ['#7DF9FF', '#6A43A8', '#FF4D4D', '#FFBB28', '#00C49F'];
 
 export default function TrendsPage() {
   const firestore = useFirestore();
+  const { user } = useUser();
   const { toast } = useToast();
 
   const threatsQuery = useMemoFirebase(() => {
@@ -47,25 +50,52 @@ export default function TrendsPage() {
 
   const { data: threatData, isLoading } = useCollection(threatsQuery);
 
-  const simulateThreat = () => {
-    if (!firestore) return;
+  const simulateIntelligenceCycle = async () => {
+    if (!firestore || !user) {
+      toast({ title: "Auth Required", description: "Initialize user session to seed personal logs.", variant: "destructive" });
+      return;
+    }
     
     const categories = ['Ransomware', 'Phishing', 'Malware', 'DDoS', 'Data Breach'];
     const levels = ['Low', 'Medium', 'High'];
-    const randomCategory = categories[Math.floor(Math.random() * categories.length)];
-    const randomLevel = levels[Math.floor(Math.random() * levels.length)];
+    const sources = ['CyberScoop', 'DarkReading', 'KrebsOnSecurity', 'ThreatPost'];
+    
+    // 1. Inject Threat Trend Data
+    for(let i=0; i<3; i++) {
+      const cat = categories[Math.floor(Math.random() * categories.length)];
+      const lvl = levels[Math.floor(Math.random() * levels.length)];
+      addDocumentNonBlocking(collection(firestore, "threats"), {
+        category: cat,
+        riskLevel: lvl,
+        timestamp: serverTimestamp(),
+        keyword: `Zero-Day ${Math.floor(Math.random() * 9999)}`
+      });
+    }
 
-    addDocumentNonBlocking(collection(firestore, "threats"), {
-      category: randomCategory,
-      riskLevel: randomLevel,
+    // 2. Inject Activity Log for current user
+    addDocumentNonBlocking(collection(firestore, "users", user.uid, "activityLogs"), {
+      userId: user.uid,
+      userEmail: user.email || "analyst_beta",
+      action: "Bulk Telemetry Injection Sync Initiated",
+      role: "Admin",
       timestamp: serverTimestamp(),
-      keyword: `Simulated Vector ${Math.floor(Math.random() * 1000)}`
+      status: "SUCCESS"
+    });
+
+    // 3. Inject Article Simulation
+    addDocumentNonBlocking(collection(firestore, "articles"), {
+      title: `Critical Alert: ${categories[Math.floor(Math.random() * 5)]} Campaign Detected`,
+      content: "Intelligence suggests a coordinated effort by state-sponsored actors targeting regional infrastructure.",
+      source: sources[Math.floor(Math.random() * sources.length)],
+      publishedDate: new Date().toISOString(),
+      url: "https://example.cyber.node",
+      severity: "High"
     });
     
-    toast({ title: "Telemetry Injected", description: `Injected ${randomCategory} threat into live stream.` });
+    toast({ title: "Intelligence Cycle Seeded", description: "Threats, Logs, and Articles have been synchronized." });
   };
 
-  // Grouping for charts
+  // Aggregation logic
   const categoryStats = (threatData || []).reduce((acc, curr) => {
     acc[curr.category] = (acc[curr.category] || 0) + 1;
     return acc;
@@ -83,8 +113,8 @@ export default function TrendsPage() {
     return acc;
   }, {} as Record<string, number>);
 
-  const pieData = Object.entries(riskStats).map(([name, value]) => ({ name, value }));
   const barData = Object.entries(categoryStats).map(([name, value]) => ({ name, value }));
+  const pieData = Object.entries(riskStats).map(([name, value]) => ({ name, value }));
   const lineData = Object.entries(timeSeriesData).reverse().map(([name, count]) => ({ name, count }));
 
   const highRiskCount = (threatData || []).filter(t => t.riskLevel === 'High').length;
@@ -93,40 +123,41 @@ export default function TrendsPage() {
   return (
     <div className="flex h-screen bg-background cyber-grid">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto p-8 bg-gradient-to-br from-background via-card/20 to-primary/5">
+      <main className="flex-1 overflow-y-auto p-8">
         <div className="flex items-center justify-between mb-8">
           <div className="space-y-1">
             <h1 className="text-3xl font-bold tracking-tight text-white neon-text">Threat Analytics</h1>
-            <p className="text-muted-foreground">Dynamic visualization of global security intelligence telemetry.</p>
+            <p className="text-muted-foreground">3D interactive visualization of telemetry clusters and risk distributions.</p>
           </div>
           <div className="flex gap-3">
-            <Button variant="outline" size="sm" className="border-white/10 hover:bg-white/5" onClick={simulateThreat}>
-              <PlusCircle className="h-4 w-4 mr-2" /> Inject Telemetry
+            <Button variant="outline" size="sm" className="border-white/10 hover:bg-white/5 neon-border" onClick={simulateIntelligenceCycle}>
+              <PlusCircle className="h-4 w-4 mr-2 text-secondary" /> Seed All Telemetry
             </Button>
             <Button variant="secondary" size="sm">
-              <Calendar className="h-4 w-4 mr-2" /> Live Monitoring
+              <Zap className="h-4 w-4 mr-2" /> Live Stream
             </Button>
           </div>
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center h-[60vh]">
+          <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
             <Loader2 className="h-12 w-12 text-secondary animate-spin" />
+            <p className="text-sm font-mono text-muted-foreground animate-pulse">SYNCHRONIZING REPOSITORY...</p>
           </div>
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-              <StatCard title="Total Observations" value={threatData?.length.toString() || "0"} subtitle="Global system volume" icon={Activity} />
-              <StatCard title="High Risk Alerts" value={highRiskCount.toString()} subtitle="Requires immediate audit" icon={ShieldAlert} className="border-destructive/30" />
-              <StatCard title="Primary Vector" value={trendingCategory} subtitle="Most prevalent type" icon={TrendingUp} />
+              <StatCard title="Observations" value={threatData?.length.toString() || "0"} subtitle="Global system volume" icon={Activity} />
+              <StatCard title="High Risk" value={highRiskCount.toString()} subtitle="Requires immediate audit" icon={ShieldAlert} className="border-destructive/30" />
+              <StatCard title="Main Vector" value={trendingCategory} subtitle="Most prevalent type" icon={TrendingUp} />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <Card className="glass-card">
+              <Card className="glass-card tilt-card">
                 <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <Database className="h-5 w-5 text-secondary" />
-                    Temporal Detection Volume
+                  <CardTitle className="text-sm font-bold flex items-center gap-2 uppercase tracking-widest text-secondary">
+                    <Terminal className="h-4 w-4" />
+                    Detection Timeline
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="h-[300px]">
@@ -147,11 +178,11 @@ export default function TrendsPage() {
                 </CardContent>
               </Card>
 
-              <Card className="glass-card">
+              <Card className="glass-card tilt-card">
                 <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <ShieldAlert className="h-5 w-5 text-secondary" />
-                    Vector distribution
+                  <CardTitle className="text-sm font-bold flex items-center gap-2 uppercase tracking-widest text-secondary">
+                    <Database className="h-4 w-4" />
+                    Vector Analysis
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="h-[300px]">
@@ -176,11 +207,11 @@ export default function TrendsPage() {
                 </CardContent>
               </Card>
 
-              <Card className="glass-card lg:col-span-2">
+              <Card className="glass-card tilt-card lg:col-span-2">
                 <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <TrendingUp className="h-5 w-5 text-secondary" />
-                    Risk Level Segmentation
+                  <CardTitle className="text-sm font-bold flex items-center gap-2 uppercase tracking-widest text-secondary">
+                    <ShieldAlert className="h-4 w-4" />
+                    Risk Level Cluster
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="h-[300px] flex items-center justify-center">
@@ -193,7 +224,7 @@ export default function TrendsPage() {
                           cy="50%"
                           innerRadius={80}
                           outerRadius={100}
-                          paddingAngle={8}
+                          paddingAngle={10}
                           dataKey="value"
                           stroke="none"
                         >
@@ -204,7 +235,7 @@ export default function TrendsPage() {
                         <Tooltip 
                           contentStyle={{ backgroundColor: '#1A232E', border: '1px solid #333', borderRadius: '12px', fontSize: '12px' }}
                         />
-                        <Legend verticalAlign="middle" align="right" layout="vertical" wrapperStyle={{ paddingLeft: '40px' }} />
+                        <Legend verticalAlign="middle" align="right" layout="vertical" />
                       </PieChart>
                     </ResponsiveContainer>
                   ) : <EmptyState />}
@@ -222,21 +253,22 @@ function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
       <AlertTriangle className="h-8 w-8 mb-2 opacity-20" />
-      <p className="text-sm font-medium">No Data Available</p>
+      <p className="text-sm font-medium">No Live Data Clusters Detected</p>
+      <p className="text-[10px] uppercase font-bold mt-1">Initialize seeding to populate visualization</p>
     </div>
   );
 }
 
 function StatCard({ title, value, subtitle, icon: Icon, className }: any) {
   return (
-    <Card className={`glass-card ${className}`}>
+    <Card className={`glass-card tilt-card ${className}`}>
       <CardContent className="pt-6">
         <div className="flex items-center gap-4">
           <div className="p-3 rounded-xl bg-primary/20 text-secondary border border-primary/20 animate-pulse-neon">
             <Icon className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">{title}</p>
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{title}</p>
             <p className="text-2xl font-bold text-white mt-0.5">{value}</p>
             <p className="text-[10px] text-secondary/60 font-mono mt-1">{subtitle}</p>
           </div>

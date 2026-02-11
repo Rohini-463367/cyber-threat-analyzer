@@ -48,13 +48,24 @@
 }
 
 .glass-card {
-  @apply bg-card/40 backdrop-blur-xl border border-white/10 shadow-2xl transition-all duration-300;
+  @apply bg-card/40 backdrop-blur-xl border border-white/10 shadow-2xl transition-all duration-500;
   box-shadow: inset 0 0 20px rgba(125, 249, 255, 0.02), 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+  transform-style: preserve-3d;
+  perspective: 1000px;
 }
 
 .glass-card:hover {
   @apply border-white/20 bg-card/50;
-  transform: translateY(-2px);
+  transform: translateY(-5px) rotateX(2deg) rotateY(2deg);
+}
+
+.tilt-card {
+  transition: transform 0.3s ease-out;
+  transform: perspective(1000px) rotateX(0deg) rotateY(0deg);
+}
+
+.tilt-card:hover {
+  transform: perspective(1000px) rotateX(5deg) rotateY(-5deg);
 }
 
 .neon-text {
@@ -74,6 +85,16 @@
   animation: pulse-neon 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-.threat-gradient {
-  background: linear-gradient(135deg, #1A232E 0%, #2D1B4D 100%);
+.hologram-layer {
+  background: linear-gradient(135deg, rgba(125, 249, 255, 0.1) 0%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
 }

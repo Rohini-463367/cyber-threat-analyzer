@@ -12,7 +12,9 @@ import {
   Filter, 
   ChevronLeft, 
   ChevronRight,
-  AlertCircle
+  AlertCircle,
+  Database,
+  Cpu
 } from "lucide-react";
 import { collection, query, orderBy, limit } from "firebase/firestore";
 import { useFirestore, useUser, useCollection, useMemoFirebase } from "@/firebase";
@@ -34,13 +36,12 @@ export default function LogsPage() {
     return query(
       collection(firestore, "users", user.uid, "activityLogs"), 
       orderBy("timestamp", "desc"), 
-      limit(50) // Fetch top 50 to allow basic pagination/filtering in prototype
+      limit(100)
     );
   }, [firestore, user]);
 
   const { data: rawLogs, isLoading } = useCollection(logsQuery);
 
-  // Client-side filtering and pagination for prototype efficiency
   const filteredLogs = (rawLogs || []).filter(log => {
     const matchesRole = filterRole === "all" || log.role?.toLowerCase() === filterRole.toLowerCase();
     const matchesSearch = !searchQuery || log.action?.toLowerCase().includes(searchQuery.toLowerCase());
@@ -63,7 +64,7 @@ export default function LogsPage() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input 
-              placeholder="Search actions..." 
+              placeholder="Search actions or entities..." 
               className="pl-10 bg-white/5 border-white/10 text-sm h-10"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -73,28 +74,28 @@ export default function LogsPage() {
             <SelectTrigger className="w-[180px] bg-white/5 border-white/10 h-10">
               <div className="flex items-center gap-2">
                 <Filter className="h-4 w-4" />
-                <SelectValue placeholder="Filter Role" />
+                <SelectValue placeholder="Identity Role" />
               </div>
             </SelectTrigger>
             <SelectContent className="bg-card border-white/10">
               <SelectItem value="all">All Roles</SelectItem>
-              <SelectItem value="Admin">Admin Only</SelectItem>
-              <SelectItem value="User">User Only</SelectItem>
+              <SelectItem value="Admin">Admin</SelectItem>
+              <SelectItem value="User">User</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
-        <Card className="glass-card overflow-hidden">
+        <Card className="glass-card tilt-card overflow-hidden">
           <CardHeader className="border-b border-white/5 bg-white/5 p-4">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-md font-bold flex items-center gap-2 uppercase tracking-widest text-secondary">
-                <Terminal className="h-5 w-5" />
-                Audit Console
+              <CardTitle className="text-[10px] font-bold flex items-center gap-2 uppercase tracking-[0.2em] text-secondary">
+                <Terminal className="h-4 w-4" />
+                Audit Console v2.0
               </CardTitle>
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-[10px] uppercase font-bold text-muted-foreground">Live Telemetry</span>
+                  <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground">REAL-TIME SYNCED</span>
                 </div>
               </div>
             </div>
@@ -103,49 +104,54 @@ export default function LogsPage() {
             <Table>
               <TableHeader>
                 <TableRow className="border-white/5 hover:bg-transparent bg-white/5">
-                  <TableHead className="w-[200px] text-muted-foreground text-[10px] uppercase font-bold">Timestamp</TableHead>
-                  <TableHead className="text-muted-foreground text-[10px] uppercase font-bold">Action</TableHead>
-                  <TableHead className="text-muted-foreground text-[10px] uppercase font-bold">Identity</TableHead>
-                  <TableHead className="text-muted-foreground text-[10px] uppercase font-bold">Role</TableHead>
-                  <TableHead className="text-right text-muted-foreground text-[10px] uppercase font-bold">Status</TableHead>
+                  <TableHead className="w-[200px] text-muted-foreground text-[9px] uppercase font-bold">Timestamp</TableHead>
+                  <TableHead className="text-muted-foreground text-[9px] uppercase font-bold">Action Event</TableHead>
+                  <TableHead className="text-muted-foreground text-[9px] uppercase font-bold">Auth Source</TableHead>
+                  <TableHead className="text-muted-foreground text-[9px] uppercase font-bold">Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {paginatedLogs.length > 0 ? paginatedLogs.map((log) => (
                   <TableRow key={log.id} className="border-white/5 hover:bg-white/5 transition-colors">
-                    <TableCell className="font-mono text-[11px] text-secondary">
-                      {log.timestamp?.toDate ? log.timestamp.toDate().toLocaleString() : "Syncing..."}
-                    </TableCell>
-                    <TableCell className="text-sm font-medium text-white max-w-xs truncate">
-                      {log.action}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {log.userEmail || "anonymous_node"}
+                    <TableCell className="font-mono text-[10px] text-secondary">
+                      {log.timestamp?.toDate ? log.timestamp.toDate().toLocaleString() : "SYNCING..."}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={`text-[10px] border-primary/30 ${log.role === 'Admin' ? 'text-secondary bg-secondary/10' : 'text-primary bg-primary/10'}`}>
-                        {log.role || "Analyst"}
-                      </Badge>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-sm font-medium text-white">{log.action}</span>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className={`text-[8px] py-0 px-1 border-primary/30 ${log.role === 'Admin' ? 'text-secondary bg-secondary/10' : 'text-primary bg-primary/10'}`}>
+                            {log.role || "ANALYST"}
+                          </Badge>
+                        </div>
+                      </div>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1 text-green-400">
+                    <TableCell className="text-xs text-muted-foreground">
+                      <div className="flex items-center gap-2">
+                        <Cpu className="h-3 w-3" />
+                        {log.userEmail || "anonymous_node"}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1 text-green-400">
                         <ShieldCheck className="h-3 w-3" />
-                        <span className="text-[10px] font-bold uppercase tracking-tighter">Verified</span>
+                        <span className="text-[9px] font-bold uppercase tracking-tighter">VERIFIED</span>
                       </div>
                     </TableCell>
                   </TableRow>
                 )) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-64 text-center">
+                    <TableCell colSpan={4} className="h-64 text-center">
                       {isLoading ? (
-                        <div className="flex flex-col items-center gap-2">
-                          <Terminal className="h-8 w-8 text-secondary animate-pulse" />
-                          <p className="text-xs text-muted-foreground">Hydrating stream data...</p>
+                        <div className="flex flex-col items-center gap-3">
+                          <Database className="h-8 w-8 text-secondary animate-spin" />
+                          <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">Hydrating telemtry stream...</p>
                         </div>
                       ) : (
-                        <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                        <div className="flex flex-col items-center gap-3 text-muted-foreground">
                           <AlertCircle className="h-8 w-8 opacity-20" />
-                          <p className="text-sm">No activity records found matching criteria.</p>
+                          <p className="text-sm font-medium">No activity records found.</p>
+                          <p className="text-[10px] uppercase font-bold">Try seeding data from the Trends page.</p>
                         </div>
                       )}
                     </TableCell>
@@ -157,27 +163,27 @@ export default function LogsPage() {
         </Card>
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-center gap-4 mt-6">
+          <div className="flex items-center justify-center gap-6 mt-8">
             <Button 
               variant="outline" 
               size="sm" 
               onClick={() => setPage(p => Math.max(0, p - 1))}
               disabled={page === 0}
-              className="border-white/10 hover:bg-white/5"
+              className="border-white/10 hover:bg-white/5 h-8 px-4"
             >
-              <ChevronLeft className="h-4 w-4 mr-2" /> Previous
+              <ChevronLeft className="h-3 w-3 mr-2" /> PREV
             </Button>
-            <span className="text-xs font-mono text-muted-foreground">
-              Node Page {page + 1} / {totalPages}
+            <span className="text-[10px] font-bold font-mono text-muted-foreground uppercase tracking-widest">
+              NODE {page + 1} / {totalPages}
             </span>
             <Button 
               variant="outline" 
               size="sm" 
               onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
               disabled={page === totalPages - 1}
-              className="border-white/10 hover:bg-white/5"
+              className="border-white/10 hover:bg-white/5 h-8 px-4"
             >
-              Next <ChevronRight className="h-4 w-4 ml-2" />
+              NEXT <ChevronRight className="h-3 w-3 ml-2" />
             </Button>
           </div>
         )}
