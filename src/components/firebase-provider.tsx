@@ -1,8 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { onAuthStateChanged, signInAnonymously, User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { useAuth } from "@/firebase";
 
 interface FirebaseContextType {
   user: User | null;
@@ -16,26 +16,24 @@ const FirebaseContext = createContext<FirebaseContextType>({
 
 export const useFirebase = () => useContext(FirebaseContext);
 
+/**
+ * Redundant provider cleanup. 
+ * This file is now a proxy to ensure existing imports don't break,
+ * while shifting core logic to the standardized src/firebase provider.
+ */
 export function FirebaseProvider({ children }: { children: React.ReactNode }) {
+  const auth = useAuth();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (!currentUser) {
-        try {
-          // Auto-sign in anonymously if no user is present to ensure read permissions
-          await signInAnonymously(auth);
-        } catch (error) {
-          console.error("Anonymous sign-in failed:", error);
-        }
-      }
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [auth]);
 
   return (
     <FirebaseContext.Provider value={{ user, loading }}>

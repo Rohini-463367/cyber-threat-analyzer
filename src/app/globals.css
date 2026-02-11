@@ -34,8 +34,9 @@
   body {
     @apply bg-background text-foreground font-body antialiased;
     background-image: 
-      radial-gradient(circle at 50% 0%, hsla(265, 55%, 46%, 0.15) 0%, transparent 50%),
-      radial-gradient(circle at 0% 100%, hsla(184, 100% 74%, 0.05) 0%, transparent 50%);
+      radial-gradient(circle at 50% 0%, hsla(265, 55%, 46%, 0.2) 0%, transparent 50%),
+      radial-gradient(circle at 100% 100%, hsla(184, 100%, 74%, 0.1) 0%, transparent 40%),
+      radial-gradient(circle at 0% 50%, hsla(220, 100%, 50%, 0.05) 0%, transparent 50%);
     background-attachment: fixed;
   }
 }
@@ -47,8 +48,13 @@
 }
 
 .glass-card {
-  @apply bg-card/60 backdrop-blur-md border border-white/5 shadow-2xl;
-  box-shadow: inset 0 0 20px rgba(125, 249, 255, 0.02);
+  @apply bg-card/40 backdrop-blur-xl border border-white/10 shadow-2xl transition-all duration-300;
+  box-shadow: inset 0 0 20px rgba(125, 249, 255, 0.02), 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+}
+
+.glass-card:hover {
+  @apply border-white/20 bg-card/50;
+  transform: translateY(-2px);
 }
 
 .neon-text {
@@ -60,10 +66,14 @@
 }
 
 @keyframes pulse-neon {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
+  0%, 100% { opacity: 1; filter: brightness(1); }
+  50% { opacity: 0.8; filter: brightness(1.2); }
 }
 
 .animate-pulse-neon {
-  animation: pulse-neon 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: pulse-neon 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.threat-gradient {
+  background: linear-gradient(135deg, #1A232E 0%, #2D1B4D 100%);
 }
